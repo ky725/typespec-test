@@ -86,10 +86,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: frontend
+          - target: typespec-frontend
             spec-dir: spec
             base: ${{ vars.FRONTEND_BASE_BRANCH }}
-          - target: backend
+          - target: typespec-backend
             spec-dir: spec
             base: ${{ vars.BACKEND_BASE_BRANCH }}
     concurrency:
