@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - run: npm ci
@@ -69,8 +69,8 @@ jobs:
       - name: openapi.yamlがTypeSpecと一致しているか確認
         run: |
           npx tsp compile .
-          if ! git diff --exit-code dist/openapi.yaml; then
-            echo "::error::dist/openapi.yaml が最新ではありません。npx tsp compile . の結果をコミットしてから、タグを打ち直してください"
+          if ! git diff --exit-code tsp-output/schema/openapi.yaml; then
+            echo "::error::tsp-output/schema/openapi.yaml が最新ではありません。npx tsp compile . の結果をコミットしてから、タグを打ち直してください"
             exit 1
           fi
 
@@ -142,7 +142,7 @@ jobs:
           SPEC_DIR: ${{ matrix.spec-dir }}
         run: |
           mkdir -p "target/${SPEC_DIR}"
-          cp typespec-test/dist/openapi.yaml "target/${SPEC_DIR}/openapi.yaml"
+          cp typespec-test/tsp-output/schema/openapi.yaml "target/${SPEC_DIR}/openapi.yaml"
           echo "${TAG#v}" > "target/${SPEC_DIR}/VERSION"
 
       - name: PRの本文を作成
@@ -162,7 +162,7 @@ jobs:
               echo
               echo "差分: ${REPO_URL}/compare/${PREV}...${TAG}"
               echo
-              git -C typespec-test log --no-merges --format='- %s (%h)' "${PREV}..${TAG}" -- src/ dist/
+              git -C typespec-test log --no-merges --format='- %s (%h)' "${PREV}..${TAG}" -- '*.tsp' tsp-output/
             else
               echo "### 初回の配布"
               echo
