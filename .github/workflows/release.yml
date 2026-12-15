@@ -1,7 +1,10 @@
 name: release
 on:
-  push:
-    tags: ["v*"]
+  # タグpush時の自動公開は停止中(スキーマ配布はdistribute.ymlが行う)
+  # push:
+  #   tags: ["v*"]
+  # GitHub上から手動で実行する
+  workflow_dispatch:
 
 permissions:
   contents: read
