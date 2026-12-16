@@ -155,7 +155,7 @@ jobs:
             echo "## typespec-test ${TAG}"
             echo
             echo "typespec-testリポジトリでタグ付けされたスキーマを取り込みます。"
-            echo "このPRの \`${SPEC_DIR}/\` は手で編集しないでください。スキーマの変更はapi-specリポジトリにPRを出してください。"
+            echo "このPRの \`${SPEC_DIR}/\` は手で編集しないでください。スキーマの変更はtypespec-testリポジトリにPRを出してください。"
             echo
             if [ -n "$PREV" ]; then
               echo "### 変更内容(${PREV} → ${TAG})"
