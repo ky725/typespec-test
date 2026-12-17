@@ -51,6 +51,7 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
       - name: 破壊的変更の検出
+        id: breaking
         if: ${{ steps.labels.outputs.skip != 'true' }}
         uses: oasdiff/oasdiff-action/breaking@v0.1.21
         with:
@@ -58,31 +59,52 @@ jobs:
           revision: tsp-output/schema/openapi.yaml
           fail-on: ERR
           review: false # 仕様をoasdiff.comへアップロードしない
+
+      # 破壊的変更がある場合のみ、以降の抽出・要約・コメントを行う。
+      # 検出ステップはfail-on: ERRで失敗するため、以降は!cancelled()で続行させる。
+      - name: 要約コメントの要否を判定
+        id: detect
+        if: ${{ !cancelled() }}
+        env:
+          SKIP: ${{ steps.labels.outputs.skip }}
+          BREAKING: ${{ steps.breaking.outputs.breaking }}
+        run: |
+          if [ "$SKIP" = "true" ]; then
+            # ラベル付きのPRは破壊的変更であることが前提のため、検出せずにコメントする
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$BREAKING" ] && [ "$BREAKING" != "No breaking changes" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::破壊的変更がないため、変更点のコメントはスキップします"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 変更点の抽出
         id: changelog
+        if: ${{ !cancelled() && steps.detect.outputs.needed == 'true' }}
         uses: oasdiff/oasdiff-action/changelog@v0.1.21
         with:
           base: base.yaml
           revision: tsp-output/schema/openapi.yaml
           review: false # 仕様をoasdiff.comへアップロードしない
       - name: 変更点をファイルに書き出し
-        if: ${{ steps.changelog.outputs.changelog != '' }}
+        if: ${{ !cancelled() && steps.changelog.outputs.changelog != '' }}
         env:
           CHANGELOG: ${{ steps.changelog.outputs.changelog }}
         run: printf '%s\n' "$CHANGELOG" > changelog.txt
 
       - uses: actions/setup-node@v7
-        if: ${{ steps.changelog.outputs.changelog != '' }}
+        if: ${{ !cancelled() && steps.changelog.outputs.changelog != '' }}
         with:
           node-version: 24
 
       - name: Copilot CLIのインストール
-        if: ${{ steps.changelog.outputs.changelog != '' }}
+        if: ${{ !cancelled() && steps.changelog.outputs.changelog != '' }}
         run: npm install -g @github/copilot
 
       - name: 変更点をCopilotで要約
         id: summary
-        if: ${{ steps.changelog.outputs.changelog != '' }}
+        if: ${{ !cancelled() && steps.changelog.outputs.changelog != '' }}
         continue-on-error: true # 要約に失敗してもoasdiffの出力はコメントする
         uses: actions/ai-inference@v3
         with:
@@ -94,14 +116,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: 変更点をPRにコメント
-        if: ${{ steps.changelog.outputs.changelog != '' }}
+        if: ${{ !cancelled() && steps.changelog.outputs.changelog != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           SUMMARY: ${{ steps.summary.outputs.response }}
         run: |
           {
-            echo "## APIスキーマの変更点"
+            echo "## ⚠️ APIスキーマに破壊的変更があります"
             echo
             if [ -n "$SUMMARY" ]; then
               printf '%s\n' "$SUMMARY"
